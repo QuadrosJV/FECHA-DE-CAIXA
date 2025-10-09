@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fechamento de Caixa Profissional</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Biblioteca para gerar PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" xintegrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <!-- Ficheiro de Estilo CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-900 text-slate-200">
+
+    <!-- Ecrã de Login -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center bg-slate-900 transition-opacity duration-500">
+        <div class="w-full max-w-md bg-slate-800 p-8 rounded-xl shadow-2xl border border-slate-700">
+            <div class="text-center mb-8">
+                <h1 class="text-5xl font-bold text-white">Clip<span class="text-yellow-400">.</span></h1>
+                <p class="text-slate-400 mt-2">Identifique-se para o fecho de caixa</p>
+            </div>
+            <form id="login-form">
+                <div class="mb-4">
+                    <label for="cashier-name" class="block text-sm font-medium text-slate-300 mb-2">Nome do Operador</label>
+                    <select id="cashier-name" required class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-red-500">
+                        <option value="" disabled selected>Selecione o seu nome</option>
+                    </select>
+                </div>
+                <div class="mb-6">
+                    <label for="password" class="block text-sm font-medium text-slate-300 mb-2">Palavra-passe</label>
+                    <input type="password" id="password" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-red-500">
+                </div>
+                 <div class="mb-6">
+                    <label for="current-date" class="block text-sm font-medium text-slate-300 mb-2">Data do Fecho</label>
+                    <input type="date" id="current-date" required class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-red-500">
+                </div>
+                <p id="login-error" class="text-red-400 text-sm mb-4 text-center hidden"></p>
+                <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-300">Entrar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Aplicação Principal -->
+    <div id="main-app" class="h-screen flex-col hidden">
+        <header class="bg-slate-800 p-4 flex justify-between items-center shadow-md no-print border-b border-slate-700">
+            <div>
+                <h1 class="text-xl font-bold text-white">Fechamento de Caixa Diário - Clip<span class="text-yellow-400">.</span></h1>
+                <div class="text-sm text-slate-400 flex items-center gap-2 mt-1">
+                    <span>Operador: <span id="display-cashier-name" class="font-semibold"></span></span>
+                    <span>|</span>
+                    <label for="header-date">Data:</label>
+                    <input type="date" id="header-date" class="bg-slate-700 border-slate-600 rounded-md p-1 text-sm no-print">
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <button id="clear-all-btn" class="bg-yellow-500 hover:bg-yellow-600 text-slate-900 font-semibold py-2 px-4 rounded-lg transition-colors">Limpar Tudo</button>
+                <button id="pdf-btn" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors">Baixar PDF</button>
+            </div>
+        </header>
+
+        <main id="main-content" class="flex-1 overflow-y-auto p-4 md:p-8 bg-slate-900">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- Cards de Tabela (gerados dinamicamente pelo JavaScript) -->
+                <div id="card-dinheiro" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-fiado" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-sangria-despesa" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-sangria-retirada" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-carne" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-credito-tef" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-debito-tef" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-debito-cr" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-cartoes-debito" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-cartoes-credito" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-simpto-cepemto" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-vales" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-pix" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-pix-tef" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-pix-cr" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-cartao-clip" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-cheque" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-ccc" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                <div id="card-vale-cultura" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 print-table"></div>
+                
+                <!-- Card de Resumo Final -->
+                <div id="summary-card" class="md:col-span-2 lg:col-span-3 xl:col-span-4 bg-slate-800 p-6 rounded-xl shadow-2xl border-2 border-red-500 print-table">
+                    <h2 class="text-2xl font-bold text-white mb-4 print-text-black">Resumo Final do Caixa</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-300 mb-1 print-text-black">Total Planilha (A)</label>
+                            <div id="grand-total" class="text-3xl font-bold text-yellow-400 print-text-black">R$ 0,00</div>
+                        </div>
+                        <div>
+                            <label for="report-total" class="block text-sm font-medium text-slate-300 mb-1 print-text-black">Total do Relatório do Sistema (B)</label>
+                            <input type="number" id="report-total" placeholder="0,00" step="0.01" class="no-spinner w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white text-3xl font-bold focus:outline-none focus:ring-2 focus:ring-red-500 print-text-black">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-300 mb-1 print-text-black">Diferença Final (A - B)</label>
+                            <div id="difference-total" class="p-3 rounded-lg text-center">
+                                <span class="text-3xl font-bold">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    
+    <script src="script.js"></script>
+</body>
+</html>
+   

@@ -1,0 +1,75 @@
+body {
+    font-family: 'Inter', sans-serif;
+}
+
+.no-spinner::-webkit-outer-spin-button,
+.no-spinner::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.no-spinner {
+    -moz-appearance: textfield;
+}
+
+@media print {
+    @page {
+        size: A4 landscape;
+        margin: 0.25in;
+    }
+    body {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        font-size: 8px; /* Base font size reduction */
+    }
+    #login-screen, .no-print {
+        display: none !important;
+    }
+    #main-app {
+        display: block !important;
+        height: auto;
+        overflow: visible;
+    }
+    main {
+        background-color: #ffffff !important;
+        padding: 0 !important;
+    }
+    #main-content > .grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr)); /* Force 5 columns for printing */
+        gap: 0.25rem; /* Reduce gap between cards */
+    }
+    .print-table {
+        box-shadow: none !important;
+        border: 1px solid #cccccc;
+        page-break-inside: avoid;
+        padding: 0.25rem; /* Reduce card padding */
+    }
+    .print-table h2 {
+        font-size: 0.8rem;
+        margin-bottom: 0.1rem;
+    }
+    .print-text-black {
+        color: #000000 !important;
+    }
+    #summary-card {
+        background-color: #f8fafc !important;
+        grid-column: span 5 / span 5; /* Make summary card span all columns */
+        padding: 0.5rem;
+    }
+    .value-list {
+        max-height: 80px !important; /* Limit height on print to avoid page breaks */
+        overflow: hidden !important;
+        border: none !important;
+        padding: 0;
+    }
+    .value-item {
+        background-color: transparent !important;
+        padding: 0 !important;
+        font-size: 7px;
+    }
+     .text-lg { font-size: 0.8rem; }
+     .text-sm { font-size: 0.6rem; }
+    .text-3xl { font-size: 1.1rem; }
+    .font-bold { font-weight: 600; }
+    hr { margin: 0.25rem 0 !important; }
+}
