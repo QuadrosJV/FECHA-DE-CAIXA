@@ -1,12 +1,23 @@
 document.addEventListener('DOMContentLoaded', () => {
     // --- DADOS E CONFIGURAÇÃO ---
-    const USERS = [
-        { id: 1, name: 'William' }, { id: 2, name: 'Joao Vitor' },
-        { id: 3, name: 'Lucelia' }, { id: 4, name: 'Ana Karolina' },
-        { id: 5, name: 'Thays' }, { id: 6, name: 'Clemeci' },
-        { id: 7, name: 'Silvinha' },
-        { id: 8, name: 'Outro' },
-    ];
+    const STORES = {
+        'torres': [
+            { id: 1, name: 'William' }, { id: 2, name: 'Joao Vitor' },
+            { id: 4, name: 'Ana Karolina' }, { id: 7, name: 'Silvinha' }, 
+            { id: 9, name: 'Samara' }, { id: 10, name: 'Cesar' }, 
+            { id: 11, name: 'Erica' }, { id: 12, name: 'Elizabete' }, 
+            { id: 8, name: 'Outro' }
+        ],
+        'tres-cachoeiras': [
+            { id: 13, name: 'Luane' }, { id: 14, name: 'Rarisol' },
+            { id: 15, name: 'Bianca' }, { id: 8, name: 'Outro' }
+        ],
+        'arroio-do-sal': [
+            { id: 16, name: 'Carol' }, { id: 17, name: 'Adriana' },
+            { id: 18, name: 'Igor' }, { id: 19, name: 'Luciana' },
+            { id: 20, name: 'Karolayne' }, { id: 8, name: 'Outro' }
+        ]
+    };
 
     const tablesConfig = [
         { id: 'dinheiro', title: 'Dinheiro' },
@@ -25,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
         { id: 'pix-tef', title: 'Pix TEF' },
         { id: 'pix-cr', title: 'Pix (CR)' },
         { id: 'cartao-clip', title: 'Cartão Clip' },
+        { id: 'pgt-cartao-clip', title: 'PGT Cartão Clip' },
         { id: 'cheque', title: 'Cheque' },
         { id: 'ccc', title: 'CCC' },
         { id: 'vale-cultura', title: 'Vale Cultura' },
@@ -32,17 +44,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- ESTADO DA APLICAÇÃO ---
     let currentUser = null;
+    let currentStore = null;
+    let currentStoreName = '';
     let currentDate = '';
 
     // --- ELEMENTOS DO DOM ---
     const loginScreen = document.getElementById('login-screen');
     const mainApp = document.getElementById('main-app');
     const loginForm = document.getElementById('login-form');
+    const storeSelect = document.getElementById('store-name');
     const cashierSelect = document.getElementById('cashier-name');
     const passwordInput = document.getElementById('password');
     const loginDateInput = document.getElementById('current-date');
     const loginError = document.getElementById('login-error');
     const displayCashierName = document.getElementById('display-cashier-name');
+    const displayStoreName = document.getElementById('display-store-name');
     const headerDateInput = document.getElementById('header-date');
     const grandTotalEl = document.getElementById('grand-total');
     const reportTotalInput = document.getElementById('report-total');
@@ -73,8 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${reasonInputHTML}
             </div>
             <div id="list-${config.id}" class="value-list bg-slate-900/50 max-h-48 overflow-y-auto p-2 rounded-lg border border-slate-700 space-y-1">
-                <!-- Entradas dinâmicas aqui -->
-            </div>
+                </div>
             <hr class="border-slate-700 my-3">
             <div class="space-y-3">
                  <div class="flex justify-between items-center">
@@ -193,15 +208,16 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        const key = `cashClosing_${currentUser.id}_${currentDate}`;
+        // Adicionada identificação por loja também para evitar conflitos de cache
+        const key = `cashClosing_${currentStore}_${currentUser.id}_${currentDate}`;
         localStorage.setItem(key, JSON.stringify(dataToSave));
     };
 
     const loadData = () => {
         clearAllTables(false); 
-        if (!currentUser || !currentDate) return;
+        if (!currentUser || !currentDate || !currentStore) return;
 
-        const key = `cashClosing_${currentUser.id}_${currentDate}`;
+        const key = `cashClosing_${currentStore}_${currentUser.id}_${currentDate}`;
         const savedData = localStorage.getItem(key);
 
         if (savedData) {
@@ -260,8 +276,8 @@ document.addEventListener('DOMContentLoaded', () => {
         reportTotalInput.value = '';
         tablesConfig.forEach(table => calculateSubtotal(table.id));
 
-        if (shouldSave && currentUser && currentDate) {
-            const key = `cashClosing_${currentUser.id}_${currentDate}`;
+        if (shouldSave && currentUser && currentDate && currentStore) {
+            const key = `cashClosing_${currentStore}_${currentUser.id}_${currentDate}`;
             localStorage.removeItem(key);
         }
     };
@@ -321,6 +337,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div style="text-align: center; margin-bottom: 20px;">
                     <h1 style="margin: 0; font-size: 24px;">Clip<span style="color: #FBBF24;">.</span></h1>
                     <h2 style="margin: 0; font-size: 20px;">Ordem de Fechamento</h2>
+                    <h3 style="margin: 5px 0 0 0; font-size: 16px; color: #555;">${currentStoreName}</h3>
                 </div>
                 <div style="margin-bottom: 20px; font-size: 12px;">
                     <p style="margin: 2px 0;"><strong>Operador:</strong> ${operatorName}</p>
@@ -361,7 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const opt = {
             margin: 0,
-            filename: `Ordem_Fechamento_${currentUser.name}_${currentDate}.pdf`,
+            filename: `Fechamento_${currentStoreName}_${currentUser.name}_${currentDate}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
             html2canvas: { scale: 2 },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
@@ -370,11 +387,20 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // --- INICIALIZAÇÃO E EVENTOS ---
-    USERS.forEach(user => {
-        const option = document.createElement('option');
-        option.value = user.id;
-        option.textContent = user.name;
-        cashierSelect.appendChild(option);
+
+    // Preenche operadores ao selecionar loja
+    storeSelect.addEventListener('change', () => {
+        cashierSelect.innerHTML = '<option value="" disabled selected>Selecione o seu nome</option>';
+        const selectedStore = storeSelect.value;
+        
+        if (STORES[selectedStore]) {
+            STORES[selectedStore].forEach(user => {
+                const option = document.createElement('option');
+                option.value = user.id;
+                option.textContent = user.name;
+                cashierSelect.appendChild(option);
+            });
+        }
     });
 
     loginDateInput.value = new Date().toISOString().split('T')[0];
@@ -382,21 +408,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
     loginForm.addEventListener('submit', (e) => {
         e.preventDefault();
+        const selectedStoreId = storeSelect.value;
         const selectedUserId = parseInt(cashierSelect.value);
         const enteredPassword = passwordInput.value;
-        const user = USERS.find(u => u.id === selectedUserId);
+        
+        if (!selectedStoreId) {
+            loginError.textContent = 'Por favor, selecione uma loja.';
+            loginError.classList.remove('hidden');
+            return;
+        }
 
-        if (!user) {
+        if (isNaN(selectedUserId)) {
             loginError.textContent = 'Por favor, selecione um operador.';
             loginError.classList.remove('hidden');
             return;
         }
 
+        const user = STORES[selectedStoreId].find(u => u.id === selectedUserId);
+
         if (user.name === 'Outro' || enteredPassword) {
             loginError.classList.add('hidden');
             currentUser = user;
+            currentStore = selectedStoreId;
+            currentStoreName = storeSelect.options[storeSelect.selectedIndex].text;
             currentDate = loginDateInput.value;
             
+            displayStoreName.textContent = currentStoreName;
             displayCashierName.textContent = user.name;
             headerDateInput.value = currentDate;
             
