@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
             { id: 4, name: 'Ana Karolina' }, { id: 7, name: 'Silvinha' }, 
             { id: 9, name: 'Samara' }, { id: 10, name: 'Cesar' }, 
             { id: 11, name: 'Erica' }, { id: 12, name: 'Elizabete' }, 
-            { id: 8, name: 'Outro' }
+            { id: 21, name: 'Natanael' }, { id: 8, name: 'Outro' }
         ],
         'tres-cachoeiras': [
             { id: 13, name: 'Luane' }, { id: 14, name: 'Rarisol' },
