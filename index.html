@@ -34,6 +34,7 @@
                     <select id="cashier-name" required class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-red-500">
                         <option value="" disabled selected>Selecione o seu nome</option>
                     </select>
+                    <button type="button" id="add-operator-btn" class="mt-2 text-sm text-slate-400 hover:text-yellow-400 transition-colors">+ Adicionar operador</button>
                 </div>
                 <div class="mb-6">
                     <label for="password" class="block text-sm font-medium text-slate-300 mb-2">Palavra-passe</label>
@@ -47,6 +48,25 @@
                 <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-300">Entrar</button>
             </form>
         </div>
+    </div>
+
+    <div id="operator-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4 no-print">
+        <form id="operator-form" class="w-full max-w-sm bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700">
+            <h2 class="text-lg font-bold text-white mb-4">Adicionar operador</h2>
+            <div id="operator-password-step" class="mb-4">
+                <label for="operator-password" class="block text-sm font-medium text-slate-300 mb-2">Senha de autorização</label>
+                <input type="password" id="operator-password" autocomplete="off" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-red-500">
+            </div>
+            <div id="operator-name-step" class="mb-4 hidden">
+                <label for="operator-name" class="block text-sm font-medium text-slate-300 mb-2">Nome do novo operador</label>
+                <input type="text" id="operator-name" maxlength="40" autocomplete="off" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-red-500">
+            </div>
+            <p id="operator-error" class="text-red-400 text-sm mb-4 text-center hidden"></p>
+            <div class="flex justify-end gap-2">
+                <button type="button" id="operator-cancel-btn" class="bg-slate-600 hover:bg-slate-700 text-slate-300 font-semibold py-2 px-4 rounded-lg transition-colors">Cancelar</button>
+                <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors">Confirmar</button>
+            </div>
+        </form>
     </div>
 
     <div id="main-app" class="h-screen flex-col hidden">
@@ -64,6 +84,8 @@
             </div>
             <div class="flex items-center gap-4">
                 <button id="clear-all-btn" class="bg-yellow-500 hover:bg-yellow-600 text-slate-900 font-semibold py-2 px-4 rounded-lg transition-colors">Limpar Tudo</button>
+                <button id="import-btn" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors">Importar relatório</button>
+                <input type="file" id="import-input" accept="application/pdf,.pdf" class="hidden">
                 <button id="pdf-btn" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors">Baixar PDF</button>
             </div>
         </header>
@@ -114,6 +136,8 @@
         </main>
     </div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="importar-relatorio.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

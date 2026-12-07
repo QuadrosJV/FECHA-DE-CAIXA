@@ -3,9 +3,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const STORES = {
         'torres': [
             { id: 1, name: 'William' }, { id: 2, name: 'Joao Vitor' },
-            { id: 4, name: 'Ana Karolina' }, { id: 7, name: 'Silvinha' }, 
-            { id: 9, name: 'Samara' }, { id: 10, name: 'Cesar' }, 
-            { id: 11, name: 'Erica' }, { id: 12, name: 'Elizabete' }, 
+            { id: 7, name: 'Silvinha' },
+            { id: 9, name: 'Samara' }, { id: 12, name: 'Elizabeth' },
             { id: 21, name: 'Natanael' }, { id: 8, name: 'Outro' }
         ],
         'tres-cachoeiras': [
@@ -42,6 +41,31 @@ document.addEventListener('DOMContentLoaded', () => {
         { id: 'vale-cultura', title: 'Vale Cultura' },
     ];
 
+    // --- OPERADORES CADASTRADOS PELO USUÁRIO ---
+    const OPERATORS_KEY = 'customOperators';
+    const OPERATOR_PASSWORD = 'Clip';
+    // IDs novos começam em 1000 para nunca reaproveitar o histórico de outro operador
+    const FIRST_CUSTOM_ID = 1000;
+
+    const readCustomOperators = () => {
+        try {
+            return JSON.parse(localStorage.getItem(OPERATORS_KEY)) || {};
+        } catch {
+            return {};
+        }
+    };
+
+    // "Outro" continua sempre no final da lista
+    const insertOperator = (storeId, user) => {
+        const list = STORES[storeId];
+        const otherIndex = list.findIndex(u => u.name === 'Outro');
+        list.splice(otherIndex === -1 ? list.length : otherIndex, 0, user);
+    };
+
+    Object.entries(readCustomOperators()).forEach(([storeId, users]) => {
+        if (STORES[storeId]) users.forEach(user => insertOperator(storeId, user));
+    });
+
     // --- ESTADO DA APLICAÇÃO ---
     let currentUser = null;
     let currentStore = null;
@@ -66,7 +90,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const clearAllBtn = document.getElementById('clear-all-btn');
     const pdfBtn = document.getElementById('pdf-btn');
     const mainContent = document.getElementById('main-content');
-    
+    const importBtn = document.getElementById('import-btn');
+    const importInput = document.getElementById('import-input');
+
     // --- FUNÇÕES ---
     const formatCurrency = (value) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
@@ -204,6 +230,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (item.dataset.reason) {
                     itemData.reason = item.dataset.reason;
                 }
+                if (item.dataset.imported) {
+                    itemData.imported = true;
+                }
                 dataToSave.tables[table.id].values.push(itemData);
             });
         });
@@ -246,6 +275,7 @@ document.addEventListener('DOMContentLoaded', () => {
         listItem.className = 'value-item flex justify-between items-center bg-slate-700/50 p-2 rounded-md print-text-black';
         listItem.dataset.value = value;
         if(reason) listItem.dataset.reason = reason;
+        if(valueData.imported) listItem.dataset.imported = 'true';
 
         const valueHTML = reason 
             ? `<div class="flex flex-col text-left"><span class="font-semibold">${formatCurrency(value)}</span><span class="text-xs text-slate-400">${reason}</span></div>`
@@ -386,10 +416,160 @@ document.addEventListener('DOMContentLoaded', () => {
         html2pdf().set(opt).from(reportHTML).save();
     };
 
+    // --- IMPORTAÇÃO DO RELATÓRIO TERCEIRIZADO ---
+    const getTitle = (tableId) => tablesConfig.find(t => t.id === tableId).title;
+
+    const importReport = async (file) => {
+        // Guarda o fechamento atual: a leitura é assíncrona e a data pode mudar durante ela
+        const closing = `${currentStore}_${currentUser.id}_${currentDate}`;
+        const report = await RelatorioImport.read(file);
+
+        if (closing !== `${currentStore}_${currentUser.id}_${currentDate}`) {
+            throw new Error('O fechamento mudou durante a leitura. Importe novamente.');
+        }
+        RelatorioImport.checkCompatibility(report, currentStore, currentDate);
+
+        const importedItems = document.querySelectorAll('.value-item[data-imported]');
+        if (importedItems.length && !confirm('Este fechamento já tem valores importados. Deseja substituí-los?\n\nOs lançamentos manuais serão mantidos.')) {
+            return;
+        }
+
+        const affected = new Set(Object.keys(report.values));
+        importedItems.forEach(item => {
+            affected.add(item.parentElement.id.replace('list-', ''));
+            item.remove();
+        });
+
+        Object.entries(report.values).forEach(([tableId, cents]) => {
+            if (cents > 0) {
+                renderValueItem(document.getElementById(`list-${tableId}`), { value: cents / 100, imported: true });
+            }
+        });
+        affected.forEach(calculateSubtotal);
+        saveData();
+
+        const money = (cents) => formatCurrency(cents / 100);
+        let message = 'Valores importados com sucesso!\n\n';
+        Object.entries(report.values).forEach(([tableId, cents]) => {
+            message += `${getTitle(tableId)}: ${money(cents)}\n`;
+        });
+        if (report.manual.length) {
+            message += '\nNão importados (preencha manualmente):\n';
+            report.manual.forEach(item => message += `${item.name}: ${money(item.cents)}\n`);
+        }
+        if (report.unknown.length) {
+            message += '\nATENÇÃO - valores NÃO IDENTIFICADOS (não foram lançados):\n';
+            report.unknown.forEach(item => message += `${item.name}: ${money(item.cents)}\n`);
+        }
+        alert(message);
+    };
+
+    importBtn.addEventListener('click', () => {
+        if (!currentUser || !currentDate) {
+            alert('Selecione a data do fechamento antes de importar.');
+            return;
+        }
+        importInput.value = '';
+        importInput.click();
+    });
+
+    importInput.addEventListener('change', async () => {
+        const file = importInput.files[0];
+        if (!file) return;
+        importBtn.disabled = true;
+        try {
+            await importReport(file);
+        } catch (error) {
+            alert(`Não foi possível importar o relatório.\n\n${error.message}`);
+        } finally {
+            importBtn.disabled = false;
+        }
+    });
+
+    // --- CADASTRO DE OPERADOR ---
+    const operatorModal = document.getElementById('operator-modal');
+    const operatorForm = document.getElementById('operator-form');
+    const operatorPasswordStep = document.getElementById('operator-password-step');
+    const operatorNameStep = document.getElementById('operator-name-step');
+    const operatorPasswordInput = document.getElementById('operator-password');
+    const operatorNameInput = document.getElementById('operator-name');
+    const operatorError = document.getElementById('operator-error');
+    let operatorAuthorized = false;
+
+    const showOperatorError = (message) => {
+        operatorError.textContent = message;
+        operatorError.classList.remove('hidden');
+    };
+
+    const closeOperatorModal = () => {
+        operatorModal.classList.add('hidden');
+        operatorModal.classList.remove('flex');
+    };
+
+    document.getElementById('add-operator-btn').addEventListener('click', () => {
+        if (!storeSelect.value) {
+            loginError.textContent = 'Por favor, selecione uma loja.';
+            loginError.classList.remove('hidden');
+            return;
+        }
+        loginError.classList.add('hidden');
+        operatorAuthorized = false;
+        operatorForm.reset();
+        operatorError.classList.add('hidden');
+        operatorPasswordStep.classList.remove('hidden');
+        operatorNameStep.classList.add('hidden');
+        operatorModal.classList.remove('hidden');
+        operatorModal.classList.add('flex');
+        operatorPasswordInput.focus();
+    });
+
+    document.getElementById('operator-cancel-btn').addEventListener('click', closeOperatorModal);
+
+    operatorForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        operatorError.classList.add('hidden');
+
+        if (!operatorAuthorized) {
+            if (operatorPasswordInput.value !== OPERATOR_PASSWORD) {
+                showOperatorError('Senha incorreta.');
+                return;
+            }
+            operatorAuthorized = true;
+            operatorPasswordStep.classList.add('hidden');
+            operatorNameStep.classList.remove('hidden');
+            operatorNameInput.focus();
+            return;
+        }
+
+        const storeId = storeSelect.value;
+        const name = operatorNameInput.value.trim().replace(/\s+/g, ' ');
+        const normalize = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+        if (!name) {
+            showOperatorError('Digite o nome do operador.');
+            return;
+        }
+        if (STORES[storeId].some(u => normalize(u.name) === normalize(name))) {
+            showOperatorError('Já existe um operador com esse nome nesta loja.');
+            return;
+        }
+
+        const custom = readCustomOperators();
+        const lastId = Math.max(FIRST_CUSTOM_ID - 1, ...Object.values(custom).flat().map(u => u.id));
+        const user = { id: lastId + 1, name };
+        custom[storeId] = [...(custom[storeId] || []), user];
+        localStorage.setItem(OPERATORS_KEY, JSON.stringify(custom));
+
+        insertOperator(storeId, user);
+        fillOperators();
+        cashierSelect.value = user.id;
+        closeOperatorModal();
+    });
+
     // --- INICIALIZAÇÃO E EVENTOS ---
 
     // Preenche operadores ao selecionar loja
-    storeSelect.addEventListener('change', () => {
+    const fillOperators = () => {
         cashierSelect.innerHTML = '<option value="" disabled selected>Selecione o seu nome</option>';
         const selectedStore = storeSelect.value;
         
@@ -401,7 +581,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 cashierSelect.appendChild(option);
             });
         }
-    });
+    };
+    storeSelect.addEventListener('change', fillOperators);
 
     loginDateInput.value = new Date().toISOString().split('T')[0];
     tablesConfig.forEach(createTableCard);
