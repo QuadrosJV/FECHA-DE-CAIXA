@@ -539,7 +539,7 @@ document.addEventListener('DOMContentLoaded', () => {
         operatorError.classList.add('hidden');
 
         if (!operatorAuthorized) {
-            if (operatorPasswordInput.value !== OPERATOR_PASSWORD) {
+            if (operatorPasswordInput.value.trim().toLowerCase() !== OPERATOR_PASSWORD.toLowerCase()) {
                 showOperatorError('Senha incorreta.');
                 return;
             }
