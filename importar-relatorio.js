@@ -12,7 +12,7 @@ const RelatorioImport = (() => {
     // Tabelas preenchidas pela importação (as demais são sempre manuais)
     const AUTO_TABLES = [
         'fiado', 'carne', 'credito-tef', 'debito-tef', 'debito-cr', 'cartoes-debito',
-        'cartoes-credito', 'simpto-cepemto', 'pix', 'pix-tef', 'pix-cr', 'ccc', 'vale-cultura'
+        'cartoes-credito', 'simpto-cepemto', 'pix', 'pix-tef', 'pix-cr', 'cartao-clip', 'ccc', 'vale-cultura'
     ];
 
     const MONEY = /^-?\d{1,3}(\.\d{3})*,\d{2}$/;
@@ -30,9 +30,10 @@ const RelatorioImport = (() => {
         const isCR = operation === 'CR';
 
         // Formas que o operador sempre informa à mão
-        if (/^(DINHEIRO|CHEQUE|SANGRIA)\b/.test(name) || /CARTAO CLIP/.test(name) ||
+        if (/^(DINHEIRO|CHEQUE|SANGRIA)\b/.test(name) || /^(PGT|PGTO|PAGTO|PAGAMENTO)\b.*CARTAO CLIP/.test(name) ||
             /^VALE[ -]?(ESCOLA|PRESENTE)/.test(name)) return 'manual';
 
+        if (name === 'CARTAO CLIP') return 'cartao-clip';
         if (name === 'CARNE') return 'carne';
         if (name === 'FIADO') return 'fiado';
         if (name === 'CCC') return 'ccc';

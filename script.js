@@ -436,13 +436,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const affected = new Set(Object.keys(report.values));
         importedItems.forEach(item => {
-            affected.add(item.parentElement.id.replace('list-', ''));
+            const tableId = item.parentElement.id.replace('list-', '');
+            affected.add(tableId);
+            // Apaga o "Total Relatório Sistema" que veio da importação anterior
+            document.getElementById(`report-${tableId}`).value = '';
             item.remove();
         });
 
         Object.entries(report.values).forEach(([tableId, cents]) => {
             if (cents > 0) {
                 renderValueItem(document.getElementById(`list-${tableId}`), { value: cents / 100, imported: true });
+                document.getElementById(`report-${tableId}`).value = (cents / 100).toFixed(2);
             }
         });
         affected.forEach(calculateSubtotal);
