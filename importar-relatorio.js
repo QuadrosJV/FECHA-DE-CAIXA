@@ -9,9 +9,10 @@ const RelatorioImport = (() => {
         'arroio-do-sal': 'ARROIO DO SAL'
     };
 
-    // Tabelas preenchidas pela importação (as demais são sempre manuais)
+    // Tabelas preenchidas pela importação (Dinheiro e PGT Cartão Clip são sempre manuais)
     const AUTO_TABLES = [
-        'fiado', 'carne', 'credito-tef', 'debito-tef', 'debito-cr', 'cartoes-debito',
+        'sangria-despesa', 'sangria-retirada', 'vales', 'cheque',
+        'fiado','carne', 'credito-tef', 'debito-tef', 'debito-cr', 'cartoes-debito',
         'cartoes-credito', 'simpto-cepemto', 'pix', 'pix-tef', 'pix-cr', 'cartao-clip', 'ccc', 'vale-cultura'
     ];
 
@@ -29,10 +30,19 @@ const RelatorioImport = (() => {
         const type = normalize(groupType);
         const isCR = operation === 'CR';
 
-        // Formas que o operador sempre informa à mão
-        if (/^(DINHEIRO|CHEQUE|SANGRIA)\b/.test(name) || /^(PGT|PGTO|PAGTO|PAGAMENTO)\b.*CARTAO CLIP/.test(name) ||
-            /^VALE[ -]?(ESCOLA|PRESENTE)/.test(name)) return 'manual';
+        // A sangria pode vir como forma de pagamento ou como operação (ex.: dentro de DINHEIRO)
+        const full = `${name} ${normalize(operation)}`;
+        if (/SANGRIA|DESPESA|RETIRADA/.test(full)) {
+            if (/DESPESA/.test(full)) return 'sangria-despesa';
+            if (/RETIRADA/.test(full)) return 'sangria-retirada';
+            return null; // sem dizer se é despesa ou retirada
+        }
 
+        // Formas que o operador sempre informa à mão
+        if (/^DINHEIRO\b/.test(name) || /^(PGT|PGTO|PAGTO|PAGAMENTO)\b.*CARTAO CLIP/.test(name)) return 'manual';
+
+        if (/^CHEQUES?\b/.test(name)) return 'cheque';
+        if (/^VALES?[ -]?(ESCOLAS?|PRESENTES?)\b/.test(name)) return 'vales';
         if (name === 'CARTAO CLIP') return 'cartao-clip';
         if (name === 'CARNE') return 'carne';
         if (name === 'FIADO') return 'fiado';
@@ -73,13 +83,14 @@ const RelatorioImport = (() => {
         return lines;
     };
 
-    // Valor da coluna "Vlr Entrada": o primeiro número depois do rótulo
-    const entryValue = (line, label) => {
+    // Os dois primeiros números depois do rótulo são "Vlr Entrada" e "Vlr Saída"
+    const totalValues = (line, label) => {
         const rest = line.text.slice(line.text.search(label)).replace(label, '');
-        const value = rest.split(' ').find(token => MONEY.test(token));
-        if (!value) throw new Error(`Não foi possível ler o valor da linha: "${line.text}"`);
-        return toCents(value);
+        const values = rest.split(' ').filter(token => MONEY.test(token));
+        if (!values.length) throw new Error(`Não foi possível ler o valor da linha: "${line.text}"`);
+        return { cents: toCents(values[0]), out: values[1] ? Math.abs(toCents(values[1])) : 0 };
     };
+    const entryValue = (line, label) => totalValues(line, label).cents;
 
     // pages: lista com os trechos de texto (PDF.js) de cada página
     const parse = (pages) => {
@@ -123,8 +134,8 @@ const RelatorioImport = (() => {
                 const operationTotal = text.match(/TOTAL OPERAÇÃO (\S+)/);
                 if (operationTotal) {
                     if (!group) throw new Error('Há um total de operação sem forma de pagamento.');
-                    const cents = entryValue(line, /TOTAL OPERAÇÃO \S+/);
-                    operations.push({ ...group, operation: operationTotal[1].toUpperCase(), cents });
+                    const { cents, out } = totalValues(line, /TOTAL OPERAÇÃO \S+/);
+                    operations.push({ ...group, operation: operationTotal[1].toUpperCase(), cents, out });
                     groupSum += cents;
                 } else if (text.includes('TOTAL DA OPERAÇÃO')) {
                     const cents = entryValue(line, /TOTAL DA OPERAÇÃO/);
@@ -164,15 +175,20 @@ const RelatorioImport = (() => {
 
         const values = Object.fromEntries(AUTO_TABLES.map(id => [id, 0]));
         const others = { manual: new Map(), unknown: new Map() };
-        operations.forEach(({ name, type, operation, cents }) => {
+        const add = (map, label, cents) => map.set(label, (map.get(label) || 0) + cents);
+        operations.forEach(({ name, type, operation, cents, out }) => {
             const target = classify(name, type, operation);
-            if (target && target !== 'manual') {
-                values[target] += cents;
-            } else {
-                const map = target === 'manual' ? others.manual : others.unknown;
-                const label = target === 'manual' ? name : `${name} (${operation})`;
-                map.set(label, (map.get(label) || 0) + cents);
+            // Sangria é dinheiro que sai: se não houver entrada, vale a coluna "Vlr Saída"
+            if (target?.startsWith('sangria')) {
+                values[target] += cents || out;
+                return;
             }
+            // Qualquer outra saída não é lançada, mas o operador é avisado
+            if (out) add(others.unknown, `${name} (${operation}) - Vlr Saída`, out);
+
+            if (target === 'manual') add(others.manual, name, cents);
+            else if (target) values[target] += cents;
+            else add(others.unknown, `${name} (${operation})`, cents || 0);
         });
         const toList = (map) => [...map].map(([name, cents]) => ({ name, cents }));
 
