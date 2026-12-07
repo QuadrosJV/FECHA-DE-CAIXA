@@ -261,6 +261,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     data.tables[table.id].values.forEach(valueData => {
                         renderValueItem(list, valueData);
                     });
+                    // Fechamentos importados antes de o campo ser preenchido pela importação
+                    const imported = data.tables[table.id].values.find(v => v.imported);
+                    if (imported && !reportInput.value) {
+                        reportInput.value = imported.value.toFixed(2);
+                    }
                 }
             });
         }
