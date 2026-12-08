@@ -48,7 +48,8 @@ const RelatorioImport = (() => {
         if (name === 'FIADO') return 'fiado';
         if (name === 'CCC') return 'ccc';
         if (name === 'VALE CULTURA') return 'vale-cultura';
-        if (/^(SIMPTO|CEPEMTO)( ?\/ ?(SIMPTO|CEPEMTO))?$/.test(name)) return 'simpto-cepemto';
+        // O nome pode vir acompanhado de outras palavras ou na coluna do tipo
+        if (/SIMPTO|CEPEMTO/.test(`${name} ${type}`)) return 'simpto-cepemto';
 
         if (name === 'PIX TEF') return isCR ? 'pix-cr' : 'pix-tef';
         if (name === 'PIX') return isCR ? 'pix-cr' : 'pix';
@@ -190,6 +191,10 @@ const RelatorioImport = (() => {
             else if (target) values[target] += cents;
             else add(others.unknown, `${name} (${operation})`, cents || 0);
         });
+        // Dinheiro não é lançado, mas o valor vai para o "Total Relatório Sistema" da tabela
+        const cash = [...others.manual]
+            .filter(([name]) => normalize(name).startsWith('DINHEIRO'))
+            .reduce((sum, [, cents]) => sum + cents, 0);
         const toList = (map) => [...map].map(([name, cents]) => ({ name, cents }));
 
         return {
@@ -198,6 +203,7 @@ const RelatorioImport = (() => {
             operations,
             grandTotal,
             values,
+            cash,
             manual: toList(others.manual),
             unknown: toList(others.unknown)
         };

@@ -455,6 +455,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
         affected.forEach(calculateSubtotal);
+
+        // Dinheiro: só o "Total Relatório Sistema"; o lançamento continua manual
+        if (report.cash > 0 || importedItems.length) {
+            document.getElementById('report-dinheiro').value = report.cash > 0 ? (report.cash / 100).toFixed(2) : '';
+            calculateTableDifference('dinheiro');
+        }
         saveData();
 
         const money = (cents) => formatCurrency(cents / 100);
@@ -463,7 +469,7 @@ document.addEventListener('DOMContentLoaded', () => {
             message += `${getTitle(tableId)}: ${money(cents)}\n`;
         });
         if (report.manual.length) {
-            message += '\nNão importados (preencha manualmente):\n';
+            message += '\nLance manualmente:\n';
             report.manual.forEach(item => message += `${item.name}: ${money(item.cents)}\n`);
         }
         if (report.unknown.length) {
