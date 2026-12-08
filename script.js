@@ -262,9 +262,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         renderValueItem(list, valueData);
                     });
                     // Fechamentos importados antes de o campo ser preenchido pela importação
-                    const imported = data.tables[table.id].values.find(v => v.imported);
-                    if (imported && !reportInput.value) {
-                        reportInput.value = imported.value.toFixed(2);
+                    const imported = data.tables[table.id].values.filter(v => v.imported);
+                    if (imported.length && !reportInput.value) {
+                        reportInput.value = imported.reduce((sum, v) => sum + v.value, 0).toFixed(2);
                     }
                 }
             });
@@ -450,7 +450,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         Object.entries(report.values).forEach(([tableId, cents]) => {
             if (cents > 0) {
-                renderValueItem(document.getElementById(`list-${tableId}`), { value: cents / 100, imported: true });
+                const list = document.getElementById(`list-${tableId}`);
+                const items = report.sangrias[tableId] || [{ cents }];
+                items.forEach(item => renderValueItem(list, { value: item.cents / 100, reason: item.reason, imported: true }));
                 document.getElementById(`report-${tableId}`).value = (cents / 100).toFixed(2);
             }
         });

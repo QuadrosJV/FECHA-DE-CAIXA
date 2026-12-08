@@ -33,9 +33,8 @@ const RelatorioImport = (() => {
         // A sangria pode vir como forma de pagamento ou como operação (ex.: dentro de DINHEIRO)
         const full = `${name} ${normalize(operation)}`;
         if (/SANGRIA|DESPESA|RETIRADA/.test(full)) {
-            if (/DESPESA/.test(full)) return 'sangria-despesa';
-            if (/RETIRADA/.test(full)) return 'sangria-retirada';
-            return null; // sem dizer se é despesa ou retirada
+            // Sem a palavra "despesa", a sangria é lançada como retirada
+            return /DESPESA/.test(full) ? 'sangria-despesa' : 'sangria-retirada';
         }
 
         // Formas que o operador sempre informa à mão
@@ -49,7 +48,7 @@ const RelatorioImport = (() => {
         if (name === 'CCC') return 'ccc';
         if (name === 'VALE CULTURA') return 'vale-cultura';
         // O nome pode vir acompanhado de outras palavras ou na coluna do tipo
-        if (/SIMPTO|CEPEMTO/.test(`${name} ${type}`)) return 'simpto-cepemto';
+        if (/SIMP?TO|CEPEMTO/.test(`${name} ${type}`)) return 'simpto-cepemto';
 
         if (name === 'PIX TEF') return isCR ? 'pix-cr' : 'pix-tef';
         if (name === 'PIX') return isCR ? 'pix-cr' : 'pix';
@@ -109,6 +108,7 @@ const RelatorioImport = (() => {
         const periods = new Set();
         const operations = []; // { name, type, operation, cents }
         let group = null;
+        let rows = [];         // lançamentos de Sangria e Suprimento ainda sem total
         let groupSum = 0;      // soma dos "TOTAL OPERAÇÃO" do grupo aberto
         let groupsTotal = 0;   // soma dos "TOTAL DA OPERAÇÃO"
         let grandTotal = null;
@@ -136,7 +136,8 @@ const RelatorioImport = (() => {
                 if (operationTotal) {
                     if (!group) throw new Error('Há um total de operação sem forma de pagamento.');
                     const { cents, out } = totalValues(line, /TOTAL OPERAÇÃO \S+/);
-                    operations.push({ ...group, operation: operationTotal[1].toUpperCase(), cents, out });
+                    operations.push({ ...group, operation: operationTotal[1].toUpperCase(), cents, out, rows });
+                    rows = [];
                     groupSum += cents;
                 } else if (text.includes('TOTAL DA OPERAÇÃO')) {
                     const cents = entryValue(line, /TOTAL DA OPERAÇÃO/);
@@ -151,6 +152,15 @@ const RelatorioImport = (() => {
                 } else if (text.includes('TOTAL DO DIA')) {
                     return;
                 } else {
+                    const operationCell = line.cells.findIndex(c => /^(SANGRIA|SUPRIMENTO)$/i.test(c.text));
+                    const amounts = line.cells.filter(c => MONEY.test(c.text)).map(c => toCents(c.text));
+                    if (operationCell !== -1 && amounts.length > 1) {
+                        // A descrição vem do PDF e é exibida na tela: remove caracteres de HTML
+                        const description = line.cells.slice(0, operationCell).map(c => c.text).join(' ')
+                            .replace(/[<>&"']/g, '').trim();
+                        rows.push({ description, cents: amounts[0], out: Math.abs(amounts[1]) });
+                        return;
+                    }
                     // Título da forma de pagamento: começa na margem e não tem valores
                     const first = line.cells[0];
                     const isTitle = Math.abs(first.x - margin) < 6 && !line.cells.some(c => MONEY.test(c.text))
@@ -176,25 +186,47 @@ const RelatorioImport = (() => {
 
         const values = Object.fromEntries(AUTO_TABLES.map(id => [id, 0]));
         const others = { manual: new Map(), unknown: new Map() };
+        const sangrias = { 'sangria-despesa': [], 'sangria-retirada': [] };
+        let cash = 0;
         const add = (map, label, cents) => map.set(label, (map.get(label) || 0) + cents);
-        operations.forEach(({ name, type, operation, cents, out }) => {
+        operations.forEach(({ name, type, operation, cents, out, rows }) => {
+            // Suprimento não é venda: o pagamento do Cartão Clip fica separado do Dinheiro
+            if (operation === 'SUPRIMENTO') {
+                const clip = rows
+                    .filter(r => /^(PG|PGT|PGTO|PAGTO|PAGAMENTO)\b.*CARTAO CLIP/.test(normalize(r.description)))
+                    .reduce((sum, r) => sum + r.cents, 0);
+                if (clip) add(others.manual, 'PGT CARTAO CLIP', clip);
+                if (cents - clip) add(others.unknown, `${name} (Suprimento)`, cents - clip);
+                return;
+            }
             const target = classify(name, type, operation);
             // Sangria é dinheiro que sai: se não houver entrada, vale a coluna "Vlr Saída"
             if (target?.startsWith('sangria')) {
-                values[target] += cents || out;
+                const total = cents || out;
+                values[target] += total;
+                // Um lançamento por sangria, com a descrição como motivo
+                const items = rows.map(r => ({ cents: r.cents || r.out, reason: r.description || 'Sangria' }));
+                const matches = items.reduce((sum, item) => sum + item.cents, 0) === total;
+                sangrias[target].push(...(matches ? items : [{ cents: total, reason: 'Sangria' }]));
                 return;
             }
             // Qualquer outra saída não é lançada, mas o operador é avisado
             if (out) add(others.unknown, `${name} (${operation}) - Vlr Saída`, out);
 
-            if (target === 'manual') add(others.manual, name, cents);
+            if (target === 'manual') {
+                add(others.manual, name, cents);
+                if (normalize(name).startsWith('DINHEIRO')) cash += cents;
+            }
             else if (target) values[target] += cents;
             else add(others.unknown, `${name} (${operation})`, cents || 0);
         });
-        // Dinheiro não é lançado, mas o valor vai para o "Total Relatório Sistema" da tabela
-        const cash = [...others.manual]
-            .filter(([name]) => normalize(name).startsWith('DINHEIRO'))
-            .reduce((sum, [, cents]) => sum + cents, 0);
+        // A sangria já saiu da gaveta e é lançada à parte: não conta de novo no Dinheiro
+        const sangriaTotal = values['sangria-despesa'] + values['sangria-retirada'];
+        const cashName = [...others.manual.keys()].find(name => normalize(name).startsWith('DINHEIRO'));
+        if (cashName) {
+            cash -= sangriaTotal;
+            others.manual.set(cashName, cash);
+        }
         const toList = (map) => [...map].map(([name, cents]) => ({ name, cents }));
 
         return {
@@ -203,7 +235,8 @@ const RelatorioImport = (() => {
             operations,
             grandTotal,
             values,
-            cash,
+            cash,       // dinheiro na gaveta (vendas - sangrias): só o "Total Relatório Sistema"
+            sangrias,
             manual: toList(others.manual),
             unknown: toList(others.unknown)
         };
