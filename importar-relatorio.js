@@ -227,6 +227,10 @@ const RelatorioImport = (() => {
             cash -= sangriaTotal;
             others.manual.set(cashName, cash);
         }
+        // Pagamento do Cartão Clip: também só preenche o "Total Relatório Sistema"
+        const clipPayment = [...others.manual]
+            .filter(([name]) => normalize(name).includes('CARTAO CLIP'))
+            .reduce((sum, [, cents]) => sum + cents, 0);
         const toList = (map) => [...map].map(([name, cents]) => ({ name, cents }));
 
         return {
@@ -237,6 +241,7 @@ const RelatorioImport = (() => {
             values,
             cash,       // dinheiro na gaveta (vendas - sangrias): só o "Total Relatório Sistema"
             sangrias,
+            clipPayment,
             manual: toList(others.manual),
             unknown: toList(others.unknown)
         };

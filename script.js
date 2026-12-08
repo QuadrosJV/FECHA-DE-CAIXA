@@ -458,11 +458,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         affected.forEach(calculateSubtotal);
 
-        // Dinheiro: só o "Total Relatório Sistema"; o lançamento continua manual
-        if (report.cash > 0 || importedItems.length) {
-            document.getElementById('report-dinheiro').value = report.cash > 0 ? (report.cash / 100).toFixed(2) : '';
-            calculateTableDifference('dinheiro');
-        }
+        // Dinheiro e PGT Cartão Clip: só o "Total Relatório Sistema"; o lançamento continua manual
+        [['dinheiro', report.cash], ['pgt-cartao-clip', report.clipPayment]].forEach(([tableId, cents]) => {
+            if (cents > 0 || importedItems.length) {
+                document.getElementById(`report-${tableId}`).value = cents > 0 ? (cents / 100).toFixed(2) : '';
+                calculateTableDifference(tableId);
+            }
+        });
         saveData();
 
         const money = (cents) => formatCurrency(cents / 100);
